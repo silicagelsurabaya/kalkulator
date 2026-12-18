@@ -1,15 +1,16 @@
 /*!
  * SG Kalkulator Desiccanto & MasterDry — logika client-side (v2.4.0)
  * Dipasang di WordPress lewat shortcode [kalkulator_desiccanto_v23] (snippet
- * kalkulator-desiccanto-v2.4.0.php). File ini di-host di repo GitHub
- * silicagelsurabaya/llms-generator (folder calculator/) dan disajikan lewat
- * cdn.jsdelivr.net. Semua perhitungan berjalan di browser pengunjung; tidak ada
- * POST ke WordPress, jadi server Hostinger hanya melayani HTML yang sudah
- * di-cache LiteSpeed.
+ * kalkulator-desiccanto-v2.4.0.php). File ini di-host di repo GitHub terpisah
+ * silicagelsurabaya/kalkulator (root repo) dan disajikan lewat CDN jsDelivr:
+ * https://cdn.jsdelivr.net/gh/silicagelsurabaya/kalkulator@main/sg-kalkulator.js
+ * Semua perhitungan berjalan di browser pengunjung; tidak ada POST ke WordPress,
+ * jadi server Hostinger hanya melayani HTML yang sudah di-cache LiteSpeed.
+ * Jangan menaruh API key atau data rahasia di file ini — isinya publik.
  *
  * Rumus, validasi, pesan error, dan HTML hasil harus identik dengan
  * sg_v23_calculate() / sg_v23_result_html() di PHP (dipakai sebagai fallback
- * bila JS gagal dimuat). Tes paritas: tests/test_kalkulator_js.py.
+ * bila JS gagal dimuat). Tes paritas: tests/test_kalkulator_parity.py.
  */
 (function (global) {
   'use strict';
