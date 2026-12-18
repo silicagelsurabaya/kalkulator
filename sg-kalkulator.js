@@ -1,5 +1,8 @@
 /*!
- * SG Kalkulator Desiccanto & MasterDry — logika client-side (v2.4.0)
+ * SG Kalkulator Desiccanto & MasterDry — logika client-side (v2.5.0)
+ * v2.5.0: tab Silica Gel — input Suhu (°C), Kelembapan Diinginkan (%), dan
+ * Faktor Keamanan (1,5x/2x/2,5x/3x, default 2x); label "Detail Media Penyimpanan",
+ * "Jumlah Media", "Material Media". Harus sama dengan kalkulator-desiccanto-v2.5.0.php.
  * Dipasang di WordPress lewat shortcode [kalkulator_desiccanto_v23] (snippet
  * kalkulator-desiccanto-v2.4.0.php). File ini di-host di repo GitHub terpisah
  * silicagelsurabaya/kalkulator (root repo) dan disajikan lewat CDN jsDelivr:
@@ -87,6 +90,11 @@
     return nfCache[d].format(v);
   }
 
+  /** Angka 1 desimal tanpa nol berlebih: 25 -> '25', 30.5 -> '30,5'. Cermin sg_v23_fmt_auto(). */
+  function fmtAuto(value) {
+    return fmt(value, 1).replace(/,0$/, '');
+  }
+
   function absHumidity(tempC, rh) {
     var es = 6.112 * Math.exp((17.67 * tempC) / (tempC + 243.5));
     var e = es * (rh / 100);
@@ -138,7 +146,7 @@
       var quantity = readNumber(input, 'sg23_quantity', 100);
       var duration = readNumber(input, 'sg23_duration', 30);
       if (quantity < 1 || quantity > 100000 || Math.floor(quantity) !== quantity) {
-        return { error: 'Jumlah kemasan harus berupa bilangan bulat antara 1–100.000 unit.' };
+        return { error: 'Jumlah media harus berupa bilangan bulat antara 1–100.000 unit.' };
       }
       if (duration < 1 || duration > 3650 || Math.floor(duration) !== duration) {
         return { error: 'Durasi penyimpanan harus berupa bilangan bulat antara 1–3.650 hari.' };
@@ -158,7 +166,7 @@
       } else {
         volumePerPackage = readNumber(input, 'sg23_volume', 9); // liter
         if (volumePerPackage <= 0 || volumePerPackage > 1000000) {
-          return { error: 'Volume ruang kosong kemasan harus lebih dari 0 liter dan maksimal 1.000.000 liter.' };
+          return { error: 'Volume ruang kosong media harus lebih dari 0 liter dan maksimal 1.000.000 liter.' };
         }
         var volumeM3 = volumePerPackage / 1000;
         surfacePerPackage = 6 * Math.pow(volumeM3, 2 / 3);
@@ -169,7 +177,7 @@
         return { error: 'Volume barang/komoditi tidak boleh bernilai negatif.' };
       }
       if (cargoVolumePerPackage >= volumePerPackage) {
-        return { error: 'Volume barang/komoditi harus lebih kecil dari volume ruang kosong kemasan (' + fmt(volumePerPackage, 2) + ' liter).' };
+        return { error: 'Volume barang/komoditi harus lebih kecil dari volume ruang kosong media (' + fmt(volumePerPackage, 2) + ' liter).' };
       }
 
       var headspacePerPackageL = volumePerPackage - cargoVolumePerPackage;
@@ -183,7 +191,19 @@
       var totalHeadspaceL = headspacePerPackageL * quantity;
       var totalSurfaceM2 = surfacePerPackage * quantity;
 
-      var temp = 25, ambientRh = 60, targetRh = 40, safetyFactor = 1.5, adsorptionCapacity = 0.25;
+      // Suhu ruang penyimpanan & kelembapan diinginkan diisi pengguna (default 25 °C, 40%).
+      var temp = readNumber(input, 'sg23_temp', 25);
+      if (temp < -20 || temp > 60) {
+        return { error: 'Suhu harus antara -20 dan 60 °C.' };
+      }
+      var targetRh = readNumber(input, 'sg23_target_rh', 40);
+      if (targetRh < 1 || targetRh > 99) {
+        return { error: 'Kelembapan yang diinginkan harus antara 1% dan 99%.' };
+      }
+      // Faktor keamanan: hanya 1,5x / 2x / 2,5x / 3x; nilai lain kembali ke default 2x.
+      var safetyFactor = readNumber(input, 'sg23_safety_factor', 2);
+      if ([1.5, 2, 2.5, 3].indexOf(safetyFactor) === -1) safetyFactor = 2;
+      var ambientRh = 60, adsorptionCapacity = 0.25;
       var ahAmbient = absHumidity(temp, ambientRh);
       var ahTarget = absHumidity(temp, targetRh);
 
@@ -308,7 +328,7 @@
         ['ruler', 'Volume Barang/Komoditi', fmt(data.total_cargo_l, 2) + ' L'],
         ['drop', 'Volume Headspace', fmt(data.total_headspace_l, 2) + ' L <span class="sg23-dim">(' + fmt(data.total_headspace_l / 1000, 3) + ' m³)</span>'],
         ['layers', 'Total Luas Permukaan', fmt(data.total_surface_m2 * 10000, 0) + ' cm²'],
-        ['gauge', 'Kelembapan Awal / Target', data.ambient_rh + '% → ' + data.target_rh + '% (' + data.temp + '°C)'],
+        ['gauge', 'Kelembapan Awal / Target', data.ambient_rh + '% → ' + fmtAuto(data.target_rh) + '% (' + fmtAuto(data.temp) + '°C)'],
         ['info', 'Faktor Komoditas', fmt(data.commodity_factor, 1) + ' (' + escHtml(data.commodity_label) + ')'],
         ['shield', 'Faktor Keamanan', fmt(data.safety_factor, 1) + 'x']
       ];
@@ -433,7 +453,7 @@
       });
       if (silicaFields) silicaFields.hidden = product !== 'silica';
       if (masterFields) masterFields.hidden = product !== 'desiccant';
-      if (detailTitle) detailTitle.textContent = product === 'silica' ? 'Detail Kemasan' : 'Detail Kontainer';
+      if (detailTitle) detailTitle.textContent = product === 'silica' ? 'Detail Media Penyimpanan' : 'Detail Kontainer';
     }
 
     // Tandai kategori pada setiap option agar penyaringan bekerja.
